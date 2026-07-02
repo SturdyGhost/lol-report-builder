@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets / local config
+.env
+.claude/
+settings.local.json
+
+# Large processed match data (exceeds GitHub file limits; regenerate via Get_Player_Data.py)
+WhiteCustard_processed_data.json
+*_processed_data.json
+*_processed_report.json
+
+# Generated reports / output
+Reports/
+*.pdf
+*.html
+reportgen/report.pdf
+
+# Logs
+crash.log
+*.log

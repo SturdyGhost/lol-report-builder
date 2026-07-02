@@ -1,0 +1,273 @@
+{
+  /*
+    SETTINGS (commented JSON)
+
+    You can edit this file without breaking the parser:
+      - // line comments are allowed
+      - /* block comments */ are allowed
+
+    analyze.py will strip comments before JSON parsing.
+  */
+
+  // ----------------------------
+  // Feature toggles
+  // ----------------------------
+  "enable": {
+    // Adds rolling window breakdowns (every N games) for many metrics.
+    "rolling_windows": true,
+
+    // Adds full distributions (mean, std, percentiles, outliers) for key metrics.
+    "distributions": true,
+
+    // Breaks down focus player's performance by champion + items + runes.
+    "focus_champion_breakdown": true,
+
+    // Objective control / timing aggregates (dragons, barons, steals, earliest times).
+    "objective_layer": true,
+
+    // Early-game tempo signals (pre-10 jungle cs, crab counts, solo kills, etc.).
+    "early_game_tempo": true,
+
+    // Unspent-gold window detection based on timeline currentGold + purchase events.
+    "gold_spend_patterns": true,
+
+    // Fight / pick / gank / teamfight clustering + participation + worth.
+    "fight_presence_quality": true,
+
+    // Vision effectiveness: ward "sightings" (enemies entering ward radius) when ward positions exist.
+    "vision_effectiveness": false,
+
+    // Enemy jungler matchups + ally synergy summaries.
+    "matchups_and_synergy": true,
+
+    // Data quality flags + queue breakdowns (remakes, surrenders, etc.).
+    "context_and_quality": true,
+
+    // NEW: Tagging system (player tags, game tags, cluster tags, optional event tags).
+    "tags": true
+  },
+
+  // ----------------------------
+  // Rolling window analytics
+  // ----------------------------
+  "rolling_windows": {
+    // Window size (games per datapoint). Example: 5 -> averages over games 1-5, 6-10, 11-15, ...
+    "window_size": 5,
+
+    // Minimum games needed before we bother generating rolling windows.
+    "min_games": 20,
+
+    // Metrics to compute per window.
+    "metrics": [
+      "winrate",
+      "kda",
+      "kp",
+      "cs",
+      "gpm",
+      "dpm",
+      "vision",
+      "dmg_to_objectives",
+      "dmg_per_gold"
+    ]
+  },
+
+  // ----------------------------
+  // Fight clustering + worth
+  // ----------------------------
+  "fights": {
+    // If two kills are within this time gap AND near each other spatially, they get clustered together.
+    // You asked to start at 8s; tune this based on how "together" fights feel in your data.
+    "cluster_gap_seconds": 8,
+
+    // Even if kills are >cluster_gap_seconds apart, we can merge adjacent clusters if the gap is small
+    // and most participants overlap (to represent extended fights that pause briefly).
+    "merge_gap_seconds": 25,
+    "merge_participant_overlap": 0.4,
+
+    // Max Euclidean distance between kill event positions to be considered the same encounter.
+    // NOTE: if positions are missing, distance gating is disabled automatically.
+    "cluster_max_distance": 2200,
+
+    // "Late" arrival: if focus player first appears >= this many seconds after the encounter start.
+    "late_arrival_seconds": 8,
+
+    // Pick heuristic: a single kill that ends quickly (and is one-sided).
+    "pick_max_duration_seconds": 6,
+
+    // Gank heuristic: a short encounter where a jungler is involved (and not a 3v3+ teamfight).
+    "gank_max_duration_seconds": 12,
+
+    "enable_pick": true,
+    "enable_gank": true,
+
+    // "Worth" window: after the encounter ends, we look forward this long for objectives taken.
+    "worth_after_seconds": 30,
+
+    // Relative value weights used in net worth scoring.
+    // Net worth is computed as: (kill_weight * kills) + objective_weights during worth window.
+    "worth_weights": {
+      "kill": 1.0,
+      "dragon": 2.0,
+      "riftHerald": 2.0,
+      "baron": 4.0,
+      "elder": 5.0,
+      "turret": 1.5,
+      "inhib": 2.0
+    },
+
+    // To keep artifacts.json manageable, we cap how many encounters we store per match.
+    "max_encounters_per_match": 25
+  },
+
+  // ----------------------------
+  // Distributions + outliers
+  // ----------------------------
+  "distributions": {
+    // Percentiles to compute for each metric.
+    "percentiles": [10, 25, 50, 75, 90],
+
+    // Which metrics to include in distribution outputs.
+    "metrics": [
+      "kills",
+      "deaths",
+      "assists",
+      "kda",
+      "kp",
+      "cs",
+      "gpm",
+      "dpm",
+      "vision",
+      "dmg_to_objectives",
+      "dmg_per_gold"
+    ],
+
+    // Simple "bad game" flags: if enough of these are triggered, the game is tagged as a bad outlier.
+    "bad_game_thresholds": {
+      "deaths_gte": 8,
+      "cs_per_min_lt": 5.5,
+      "kp_lt": 0.38,
+      "vision_per_min_lt": 1.0
+    },
+
+    // Minimum number of triggered thresholds before a match counts as a "bad game".
+    "bad_game": {
+      "min_score": 2
+    },
+
+    // Number of best/worst outliers to list for each metric.
+    "outliers": {
+      "top_n": 5
+    }
+  },
+
+  // ----------------------------
+  // Vision effectiveness
+  // ----------------------------
+  "vision_effectiveness": {
+    // Approx radius for "does this ward see an enemy champion" (in game units).
+    "ward_radius": 900,
+
+    // Cooldown per enemy per ward for counting sightings, to avoid overcounting jitter.
+    "sighting_cooldown_seconds": 20,
+
+    // Fallback duration if ward type is unknown.
+    "default_ward_duration_seconds": 90,
+
+    // Ward-type lifetimes. CONTROL_WARD uses a very large number to represent "until killed".
+    "ward_durations_seconds": {
+      "YELLOW_TRINKET": 90,
+      "SIGHT_WARD": 150,
+      "CONTROL_WARD": 1000000
+    },
+
+    // Only output the top N wards by sightings for each game.
+    "top_n_wards": 10,
+
+    // Safety cap to prevent runaway memory if the timeline has many wards.
+    "max_active_wards": 200
+  },
+
+  // ----------------------------
+  // Tagging system (Phase 1)
+  // ----------------------------
+  "tags": {
+    // Overall switches (these are ignored if enable.tags is false).
+    "enable_player_tags": true,
+    "enable_game_tags": true,
+    "enable_cluster_tags": true,
+
+    // Optional: small event tags inside each encounter (currently only mechanical markers).
+    "enable_event_tags": true,
+
+    // Output caps to keep artifacts.json size predictable.
+    "max_player_tags": 20,
+    "max_game_tags": 10,
+    "max_cluster_tags": 8,
+    "max_event_tags": 3,
+
+    // If true, artifacts.json will include a per_game_tags section with game tags + encounter tags.
+    // Turn off if you only want aggregated tags.
+    "include_per_game_tags_section": true,
+
+    // How large net worth needs to be for an encounter to be considered clearly "worth it".
+    "worth_it_net_threshold": 1.0,
+
+    // "High value" threshold for net worth tags.
+    "high_value_net_threshold": 3.0,
+
+    // Don't label something as "won_clean" / "lost_clean" unless the enemy actually showed up.
+    // This avoids picks or weird 1-person skirmishes being tagged as "clean".
+    "min_opposition_for_clean": 2,
+
+    // Only attach "high_value_win" / "low_value_win" qualifiers if the encounter had enough substance
+    // (e.g., at least this many total kills, OR an objective happened in the worth window, OR it's a teamfight).
+    "min_kills_for_value_qualifier": 2,
+
+    // Used for coarse "won_costly" / "lost_costly" labeling.
+    "costly_win_deaths_gte": 2,
+
+    // Game-level chaos detection (total kills / minute).
+    "kills_per_min_chaotic_gte": 0.9,
+    "kills_per_min_low_lte": 0.45,
+
+    // Game duration thresholds (minutes) used for "short_game" / "long_game" tags.
+    "short_game_minutes_lte": 20,
+    "long_game_minutes_gte": 32,
+
+    // Player-style thresholds
+    "one_trick_share_gte": 0.6,
+    // If top champion share is at/above this (but below one_trick_share_gte), we label as narrow pool.
+    "narrow_pool_share_gte": 0.45,
+    "two_trick_share_gte": 0.8,
+    "high_variance_deaths_std_gte": 2.5,
+    "high_variance_dpm_std_gte": 220.0,
+    // Low variance threshold (used for "low_variance_player").
+    "low_variance_deaths_std_lte": 1.4,
+
+    // Minimum games needed before we start emitting non-trivial player tags (macro/variance/fight-value).
+    // Below this, we only emit "identity" tags like champion pool.
+    "min_games_for_player_tags": 20,
+
+    // If focus GPM is much higher than baseline but DPM is much lower, tag as "high_gold_low_impact".
+    "gold_high_gpm_edge_gte": 20.0,
+    "impact_low_dpm_edge_lte": -40.0,
+
+    // Vision delta thresholds vs role baseline.
+    "vision_leader_edge_gte": 0.12,
+    "vision_deficit_edge_lte": -0.12,
+
+    // Objective damage delta thresholds (objective damage/min vs role baseline).
+    "objective_damage_edge_gte": 60.0,
+
+    // Fight-value tag thresholds (mean net worth + participation).
+    "teamfight_participation_gte": 0.6,
+    "teamfight_worth_mean_abs_gte": 0.75,
+
+    // Which objective kinds trigger an "objective_fight" cluster tag.
+    "objective_kinds": ["dragon", "riftHerald", "baron", "elder", "turret", "inhib"],
+
+    // (Reserved) We may use these later when we add more advanced objective timing tags.
+    "objective_fight_window_seconds": 30,
+    "pre_objective_spawn_seconds": 25
+  }
+}

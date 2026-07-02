@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ css_path }}">
+</head>
+
+<body>
+  <header class="title-block">
+    <h1>{{ title }}</h1>
+    <div class="subtitle">{{ subtitle }}</div>
+    <div class="meta">
+      <div><strong>Generated:</strong> {{ generated_at_iso }}</div>
+      <div><strong>Source:</strong> {{ source_name }}</div>
+    </div>
+  </header>
+
+  <div class="pagebreak"></div>
+
+  <!-- Overview -->
+  <section>
+    <h2>Overview</h2>
+    <ul>
+      <li><strong>Root type:</strong> {{ root_type }}</li>
+      {% if root_list_length is not none %}
+        <li><strong>Root array length:</strong> {{ root_list_length }}</li>
+      {% endif %}
+      {% if root_keys_sorted|length > 0 %}
+        <li><strong>Top-level keys:</strong> {{ root_keys_sorted|join(", ") }}</li>
+      {% endif %}
+    </ul>
+
+    <p class="note">
+      This report is generated deterministically: all computations are performed in Python, items are explicitly sorted,
+      and the PDF structure is controlled by a fixed template.
+    </p>
+  </section>
+
+  <div class="pagebreak"></div>
+
+  <!-- Shape -->
+  <section>
+    <h2>Data Shape</h2>
+    <table class="kv">
+      <tbody>
+        <tr><th>Total nodes visited</th><td>{{ total_nodes }}</td></tr>
+        <tr><th>Max depth</th><td>{{ max_depth }}</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Type counts</h3>
+    <table>
+      <thead>
+        <tr><th>Type</th><th>Count</th></tr>
+      </thead>
+      <tbody>
+        {% for k, v in type_counts.items() %}
+          <tr><td>{{ k }}</td><td>{{ v }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="pagebreak"></div>
+
+  <!-- Top-level -->
+  <section>
+    <h2>Top-level Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Size</th>
+          <th>Preview</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in top_level_rows %}
+        <tr>
+          <td class="mono">{{ r.name }}</td>
+          <td>{{ r.type }}</td>
+          <td>{{ r.size if r.size is not none else "" }}</td>
+          <td class="mono">{{ r.preview }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if extracted_tables|length > 0 %}
+    <div class="pagebreak"></div>
+
+    <!-- Arrays -->
+    <section>
+      <h2>Array-of-Objects Tables</h2>
+      <p class="note">
+        The following sections were auto-detected as arrays of objects and normalized into tables.
+        Columns and rows are capped to preserve PDF consistency.
+      </p>
+
+      {% for t in extracted_tables %}
+        <div class="pagebreak"></div>
+        <h3>{{ t.name }}</h3>
+        <div class="submeta"><strong>Total rows in source:</strong> {{ demonstrate_int(t.row_count) }}</div>
+
+        <table>
+          <thead>
+            <tr>
+              {% for c in t.columns %}
+                <th>{{ c }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in t.rows %}
+              <tr>
+                {% for c in t.columns %}
+                  <td class="mono">{{ row[c] }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <div class="pagebreak"></div>
+
+  <!-- Examples -->
+  <section>
+    <h2>Examples</h2>
+    {% for ex in example_snippets %}
+      <h3>{{ ex.label }}</h3>
+      <pre class="code">{{ ex.json }}</pre>
+    {% endfor %}
+  </section>
+</body>
+</html>
